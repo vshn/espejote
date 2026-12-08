@@ -28,6 +28,10 @@ local espejote = import "espejote.libsonnet"
     * [`fn jsonPatchOp(op, path, value)`](#fn-alphaadmissionjsonpatchop)
     * [`fn namespaceObject()`](#fn-alphaadmissionnamespaceobject)
     * [`fn patched(msg, patches)`](#fn-alphaadmissionpatched)
+  * [`obj ALPHA.net`](#obj-alphanet)
+    * [`fn inCIDR(addr, cidr)`](#fn-alphanetincidr)
+    * [`fn ipVersion(addr)`](#fn-alphanetipversion)
+    * [`fn isPrivateIP(addr)`](#fn-alphanetisprivateip)
 
 ## Fields
 
@@ -466,3 +470,47 @@ The patches should be a list of JSONPatch operations.
 JSONPatch operations can be created using the `#jsonPatchOp()` function.
 The patches are applied in order.
 It is highly recommended to use `#assertPatch()` to test the patches before returning them.
+
+
+## obj ALPHA.net
+
+`net` contains functions for network-related operations.
+
+
+### fn ALPHA.net.inCIDR
+
+```ts
+inCIDR(addr, cidr)
+```
+
+`inCIDR` checks if the provided IP address is within the specified CIDR range.
+The function expects two arguments: `addr` (a valid IP address) and `cidr` (a valid CIDR notation).
+It returns a tuple with two elements.
+The first element is a boolean indicating if the IP is within the CIDR range.
+The second element is `null` if both the address and CIDR are valid, or an error message if either is invalid.
+
+
+### fn ALPHA.net.ipVersion
+
+```ts
+ipVersion(addr)
+```
+
+`ipVersion` returns the IP version of the provided address.
+The function expects a single argument, `addr`, which should be a valid IP address string.
+It returns a tuple with two elements.
+The first element is the IP version as a number (4 or 6, 0 for invalid address).
+The second element is `null` if the address is valid, or an error message if the address is invalid.
+
+
+### fn ALPHA.net.isPrivateIP
+
+```ts
+isPrivateIP(addr)
+```
+
+`isPrivateIP` checks if the provided IP address is a private IP.
+The function expects a single argument, `addr`, which should be a valid IP address string.
+It returns a tuple with two elements.
+The first element is a boolean indicating if the IP is private.
+The second element is `null` if the address is valid, or an error message if the address is invalid.
