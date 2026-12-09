@@ -5,6 +5,20 @@ local trigger = std.extVar('__internal_use_espejote_lib_trigger');
 local admissionRequest = std.extVar('__internal_use_espejote_lib_admissionrequest');
 local admissionNamespaceObject = std.extVar('__internal_use_espejote_lib_namespace');
 
+local callNative1(func, arg) =
+  local native_func = std.native(func);
+  if native_func == null then
+    error "Native function '%s' not configured" % func
+  else
+    native_func(arg);
+
+local callNative2(func, arg1, arg2) =
+  local native_func = std.native(func);
+  if native_func == null then
+    error "Native function '%s' not configured" % func
+  else
+    native_func(arg1, arg2);
+
 local admission = {
   '#admissionRequest': d.fn(
     |||
@@ -212,11 +226,53 @@ local admission = {
   },
 };
 
+local net = {
+  '#ipVersion': d.fn(
+    |||
+      `ipVersion` returns the IP version of the provided address.
+      The function expects a single argument, `addr`, which should be a valid IP address string.
+      It returns a tuple with two elements.
+      The first element is the IP version as a number (4 or 6, 0 for invalid address).
+      The second element is `null` if the address is valid, or an error message if the address is invalid.
+    |||,
+    [d.arg('addr', d.T.string)],
+  ),
+  ipVersion(addr):: callNative1('ipVersion', addr),
+
+  '#isPrivateIP': d.fn(
+    |||
+      `isPrivateIP` checks if the provided IP address is a private IP.
+      The function expects a single argument, `addr`, which should be a valid IP address string.
+      It returns a tuple with two elements.
+      The first element is a boolean indicating if the IP is private.
+      The second element is `null` if the address is valid, or an error message if the address is invalid.
+    |||,
+    [d.arg('addr', d.T.string)],
+  ),
+  isPrivateIP(addr):: callNative1('isPrivateIP', addr),
+
+  '#inCIDR': d.fn(
+    |||
+      `inCIDR` checks if the provided IP address is within the specified CIDR range.
+      The function expects two arguments: `addr` (a valid IP address) and `cidr` (a valid CIDR notation).
+      It returns a tuple with two elements.
+      The first element is a boolean indicating if the IP is within the CIDR range.
+      The second element is `null` if both the address and CIDR are valid, or an error message if either is invalid.
+    |||,
+    [d.arg('addr', d.T.string), d.arg('cidr', d.T.string)],
+  ),
+  inCIDR(addr, cidr):: callNative2('inCIDR', addr, cidr),
+};
+
 local alpha = {
   '#admission': d.obj(|||
     `admission` contains functions for validating and mutating objects.
   |||),
   admission: admission,
+  '#net': d.obj(|||
+    `net` contains functions for network-related operations.
+  |||),
+  net: net,
   '#bcrypt': d.fn(
     |||
       `bcrypt` generates the bcrypt hash for the provided password and salt
@@ -294,11 +350,7 @@ local alpha = {
     ]
   ),
   bcrypt(password, salt)::
-    local bcrypt_native = std.native('bcrypt');
-    if bcrypt_native == null then
-      error "Native function 'bcrypt' not configured"
-    else
-      bcrypt_native(password, salt),
+    callNative2('bcrypt', password, salt),
 };
 
 {
