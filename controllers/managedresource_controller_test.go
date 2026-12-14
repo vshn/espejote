@@ -1971,6 +1971,55 @@ else
 			assert.NoError(t, err)
 		}, 5*time.Second, 100*time.Millisecond)
 	})
+
+	t.Run("managedresource native IP function", func(t *testing.T) {
+		testns := testutil.TmpNamespace(t, c)
+
+		mr := &espejotev1alpha1.ManagedResource{
+			Name:      "test-native-ip",
+			Namespace: testns,
+			Spec: espejotev1alpha1.ManagedResourceSpec{
+				Template: `
+local esp = import 'espejote.libsonnet';
+local ip = "192.168.0.1";
+local isPrivate = esp.ALPHA.net.isPrivateIP(ip);
+local inCIDR = esp.ALPHA.net.inCIDR(ip, "192.168.0.0/16");
+local ipVersion = esp.ALPHA.net.ipVersion(ip);
+assert isPrivate[1] == null && inCIDR[1] == null && ipVersion[1] == null;
+{
+    apiVersion: 'v1',
+    kind: 'ConfigMap',
+    metadata: {
+      name: 'ip',
+    },
+    data: {
+      isPrivate: std.toString(isPrivate[0]),
+      inCIDR: std.toString(inCIDR[0]),
+      ipVersion: std.toString(ipVersion[0]),
+    }
+  }
+				`,
+			},
+		}
+		require.NoError(t, c.Create(ctx, mr))
+		t.Cleanup(func() {
+			require.NoError(t, c.Delete(context.Background(), mr))
+		})
+
+		require.EventuallyWithT(t, func(t *assert.CollectT) {
+			var cm corev1.ConfigMap
+			require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testns, Name: "ip"}, &cm))
+			isPrivate, ok := cm.Data["isPrivate"]
+			require.True(t, ok)
+			assert.Equal(t, "true", isPrivate)
+			inCIDR, ok := cm.Data["inCIDR"]
+			require.True(t, ok)
+			assert.Equal(t, "true", inCIDR)
+			ipVersion, ok := cm.Data["ipVersion"]
+			require.True(t, ok)
+			assert.Equal(t, "4", ipVersion)
+		}, 5*time.Second, 100*time.Millisecond)
+	})
 }
 
 // forbiddingRoundTripper is an http.RoundTripper that forbids requests to a given path prefix.
