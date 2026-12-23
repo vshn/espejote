@@ -108,6 +108,19 @@ metadata:
 		crName = createdCR.ObjectMeta.Name
 	}, 1*time.Minute, 100*time.Microsecond, "Waiting for webhook to become ready and installed")
 
+	// Don't use `generateName` here, the API server leaves the request namespace empty in that case.
+	suite.T().Log("Verifying namespace creation...")
+	nsCreator := requireRun(suite.T(),
+		exec.Command(
+			"kubectl",
+			"create",
+			"namespace",
+			admNamespace+"-named",
+			"-ojsonpath={.metadata.annotations.creator}",
+		),
+	)
+	suite.NotEmpty(strings.TrimSpace(nsCreator))
+
 	suite.T().Log("Verifying annotation rejection...")
 	cmd := exec.Command(
 		"kubectl",

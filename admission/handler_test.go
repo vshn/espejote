@@ -15,6 +15,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	authenticationv1 "k8s.io/api/authentication/v1"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -158,6 +159,65 @@ func Test_Handler_Allowed_ClusterScoped(t *testing.T) {
 	require.NotNil(t, admres.Response.Result)
 	assert.Equal(t, http.StatusOK, int(admres.Response.Result.Code))
 	assert.Equal(t, "Nice job!", admres.Response.Result.Message)
+}
+
+// The API server sets the namespace of an admission request for a Namespace to the name of the Namespace itself.
+// The Namespace does not exist yet if the request is about to create it.
+func Test_Handler_Allowed_Namespace(t *testing.T) {
+	t.Parallel()
+
+	const targetNamespace = "target-namespace"
+
+	for operation, namespaceExists := range map[admissionv1.Operation]bool{
+		admissionv1.Create: false,
+		admissionv1.Update: true,
+		admissionv1.Delete: true,
+	} {
+		t.Run(string(operation), func(t *testing.T) {
+			t.Parallel()
+
+			objs := []client.Object{&espejotev1alpha1.ClusterAdmission{
+				Name: "test",
+				Spec: espejotev1alpha1.ClusterAdmissionSpec{
+					Template: `
+			local esp = import 'espejote.libsonnet';
+
+			assert esp.ALPHA.admission.namespaceObject() == null;
+
+			esp.ALPHA.admission.allowed("Nice job!")
+`,
+				},
+			}}
+			if namespaceExists {
+				objs = append(objs, &corev1.Namespace{Name: targetNamespace})
+			}
+
+			subject := espadmission.NewHandler(buildFakeClient(t, objs...), "default")
+			require.NotNil(t, subject)
+
+			w := httptest.NewRecorder()
+			req := newClusterScopedAdmissionRequest(t, "test", admissionv1.AdmissionRequest{
+				UID:       "test",
+				Kind:      metav1.GroupVersionKind{Version: "v1", Kind: "Namespace"},
+				Resource:  metav1.GroupVersionResource{Version: "v1", Resource: "namespaces"},
+				Name:      targetNamespace,
+				Namespace: targetNamespace,
+				Operation: operation,
+			})
+			subject.ServeHTTP(w, req)
+			res := w.Result()
+			require.Equal(t, http.StatusOK, res.StatusCode)
+
+			require.NotNil(t, res.Body)
+			defer res.Body.Close()
+			var admres admissionv1.AdmissionReview
+			require.NoError(t, json.NewDecoder(res.Body).Decode(&admres))
+			require.NotNil(t, admres.Response)
+			require.NotNil(t, admres.Response.Result)
+			assert.Equal(t, http.StatusOK, int(admres.Response.Result.Code))
+			assert.Equal(t, "Nice job!", admres.Response.Result.Message)
+		})
+	}
 }
 
 func Test_Handler_Denied(t *testing.T) {
