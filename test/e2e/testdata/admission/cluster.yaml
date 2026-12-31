@@ -5,7 +5,7 @@ metadata:
   name: mutating-admission
   annotations:
     description: |
-      Adds the annotation `creator` for ClusterRole create requests.
+      Adds the annotation `creator` for ClusterRole and Namespace create requests.
 spec:
   mutating: true
   webhookConfiguration:
@@ -14,6 +14,10 @@ spec:
         apiVersions: ["*"]
         operations: ["CREATE"]
         resources: ["clusterroles"]
+      - apiGroups: [""]
+        apiVersions: ["*"]
+        operations: ["CREATE"]
+        resources: ["namespaces"]
   template: |
     local esp = import 'espejote.libsonnet';
     local admission = esp.ALPHA.admission;

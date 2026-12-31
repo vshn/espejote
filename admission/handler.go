@@ -14,6 +14,7 @@ import (
 	"gomodules.xyz/jsonpatch/v2"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
@@ -46,6 +47,8 @@ func init() {
 //+kubebuilder:rbac:groups=espejote.io,resources=admissions,verbs=get;list;watch
 //+kubebuilder:rbac:groups=espejote.io,resources=jsonnetlibraries,verbs=get;list;watch
 //+kubebuilder:rbac:groups="",resources=namespaces,verbs=get;list;watch
+
+var namespaceKind = metav1.GroupVersionKind(corev1.SchemeGroupVersion.WithKind("Namespace"))
 
 type pathContextKey struct{}
 
@@ -142,7 +145,10 @@ func (h *handler) handle(ctx context.Context, admissionKey types.NamespacedName,
 		return admission.Errored(http.StatusInternalServerError, fmt.Errorf("failed to marshal request: %w", err))
 	}
 	jvm.ExtCode("__internal_use_espejote_lib_admissionrequest", string(reqJson))
-	if req.Namespace != "" {
+	// The API server sets the request namespace to the name of the object if the object itself is a Namespace.
+	// Namespaces are cluster-scoped and don't exist yet on create, so there is no namespace object to look up.
+	// Kubernetes has the same special case for `namespaceObject` in admission policies.
+	if req.Namespace != "" && req.Kind != namespaceKind {
 		var ns corev1.Namespace
 		if err := h.Client.Get(ctx, types.NamespacedName{Name: req.Namespace}, &ns); err != nil {
 			return admission.Errored(http.StatusInternalServerError, fmt.Errorf("failed to get namespace: %w", err))
