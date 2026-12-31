@@ -234,8 +234,9 @@ spec:
                 items:
                   properties:
                     interval:
-                      description: Interval defines the interval at which the ManagedResource
-                        should be reconciled.
+                      description: |-
+                        Interval defines the interval at which the ManagedResource should be reconciled.
+                        The interval is lower bound to one second in the controller.
                       format: duration
                       type: string
                     name:

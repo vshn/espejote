@@ -83,6 +83,7 @@ type ManagedResourceTrigger struct {
 	Name string `json:"name"`
 
 	// Interval defines the interval at which the ManagedResource should be reconciled.
+	// The interval is lower bound to one second in the controller.
 	// +kubebuilder:validation:Format=duration
 	Interval metav1.Duration `json:"interval,omitempty"`
 

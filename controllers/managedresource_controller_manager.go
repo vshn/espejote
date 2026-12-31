@@ -527,7 +527,7 @@ func (r *ManagedResourceControllerManager) newCacheForResourceAndRESTClient(ctx 
 // The trigger is shut down when the context is canceled.
 func (r *ManagedResourceControllerManager) setupIntervalTrigger(lifetimeCtx context.Context, controller controller.TypedController[Request], interval time.Duration, triggerName string) error {
 	return controller.Watch(source.TypedFunc[Request](func(ctx context.Context, queue workqueue.TypedRateLimitingInterface[Request]) error {
-		tick := time.NewTicker(interval)
+		tick := time.NewTicker(max(interval, time.Second))
 		go func() {
 			defer tick.Stop()
 
