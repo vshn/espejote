@@ -1272,34 +1272,35 @@ local netpols = esp.context().netpols;
 		}, 5*time.Second, 100*time.Millisecond)
 	})
 
-	t.Run("interval trigger", func(t *testing.T) {
-		t.Parallel()
+	for _, interval := range []time.Duration{time.Second, -time.Second} {
+		t.Run(fmt.Sprintf("interval trigger %v", interval), func(t *testing.T) {
+			t.Parallel()
 
-		testns := testutil.TmpNamespace(t, c)
+			testns := testutil.TmpNamespace(t, c)
 
-		cmToPatch := &corev1.ConfigMap{
-			APIVersion: "v1",
-			Kind:       "ConfigMap",
-			Name:       "test",
-			Namespace:  testns,
-			Data:       map[string]string{},
-		}
-		require.NoError(t, c.Create(ctx, cmToPatch))
+			cmToPatch := &corev1.ConfigMap{
+				APIVersion: "v1",
+				Kind:       "ConfigMap",
+				Name:       "test",
+				Namespace:  testns,
+				Data:       map[string]string{},
+			}
+			require.NoError(t, c.Create(ctx, cmToPatch))
 
-		mr := &espejotev1alpha1.ManagedResource{
-			Name:      "test",
-			Namespace: testns,
-			Spec: espejotev1alpha1.ManagedResourceSpec{
-				Triggers: []espejotev1alpha1.ManagedResourceTrigger{
-					{
-						Name:     "interval",
-						Interval: metav1.Duration{Duration: 10 * time.Millisecond},
+			mr := &espejotev1alpha1.ManagedResource{
+				Name:      "test",
+				Namespace: testns,
+				Spec: espejotev1alpha1.ManagedResourceSpec{
+					Triggers: []espejotev1alpha1.ManagedResourceTrigger{
+						{
+							Name:     "interval",
+							Interval: metav1.Duration{Duration: interval},
+						},
 					},
-				},
-				ApplyOptions: espejotev1alpha1.ApplyOptions{
-					Force: true,
-				},
-				Template: `{
+					ApplyOptions: espejotev1alpha1.ApplyOptions{
+						Force: true,
+					},
+					Template: `{
 					apiVersion: "v1",
 					kind: "ConfigMap",
 					metadata: {
@@ -1310,35 +1311,35 @@ local netpols = esp.context().netpols;
 						trigger: std.manifestJson((import "espejote.libsonnet").triggerName() != null),
 					},
 				}`,
-			},
-		}
-		require.NoError(t, c.Create(ctx, mr))
+				},
+			}
+			require.NoError(t, c.Create(ctx, mr))
 
-		t.Log("waiting for the update")
-		require.EventuallyWithT(t, func(t *assert.CollectT) {
-			var cm corev1.ConfigMap
-			require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testns, Name: "test"}, &cm))
-			assert.Equal(t, "true", cm.Data["trigger"])
-		}, 5*time.Second, 100*time.Millisecond)
+			t.Log("waiting for the update")
+			require.EventuallyWithT(t, func(t *assert.CollectT) {
+				var cm corev1.ConfigMap
+				require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testns, Name: "test"}, &cm))
+				assert.Equal(t, "true", cm.Data["trigger"])
+			}, 5*time.Second, 100*time.Millisecond)
 
-		t.Log("resetting the data. repeating until no conflict")
-		require.EventuallyWithT(t, func(t *assert.CollectT) {
-			var cm corev1.ConfigMap
-			require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testns, Name: "test"}, &cm))
-			cm.Data["trigger"] = "false"
-			require.NoError(t, c.Update(ctx, &cm))
-		}, 5*time.Second, time.Millisecond)
-		t.Log("waiting for the update")
-		require.EventuallyWithT(t, func(t *assert.CollectT) {
-			var cm corev1.ConfigMap
-			require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testns, Name: "test"}, &cm))
-			assert.Equal(t, "true", cm.Data["trigger"])
-		}, 5*time.Second, 100*time.Millisecond)
+			t.Log("resetting the data. repeating until no conflict")
+			require.EventuallyWithT(t, func(t *assert.CollectT) {
+				var cm corev1.ConfigMap
+				require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testns, Name: "test"}, &cm))
+				cm.Data["trigger"] = "false"
+				require.NoError(t, c.Update(ctx, &cm))
+			}, 5*time.Second, time.Millisecond)
+			t.Log("waiting for the update")
+			require.EventuallyWithT(t, func(t *assert.CollectT) {
+				var cm corev1.ConfigMap
+				require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testns, Name: "test"}, &cm))
+				assert.Equal(t, "true", cm.Data["trigger"])
+			}, 5*time.Second, 100*time.Millisecond)
 
-		t.Log("removing the trigger - test shutdown")
-		require.NoError(t, c.Get(ctx, client.ObjectKeyFromObject(mr), mr))
-		mr.Spec.Triggers = nil
-		mr.Spec.Template = `{
+			t.Log("removing the trigger - test shutdown")
+			require.NoError(t, c.Get(ctx, client.ObjectKeyFromObject(mr), mr))
+			mr.Spec.Triggers = nil
+			mr.Spec.Template = `{
 			apiVersion: "v1",
 			kind: "ConfigMap",
 			metadata: {
@@ -1350,39 +1351,40 @@ local netpols = esp.context().netpols;
 				processed: "true",
 			},
 		}`
-		require.NoError(t, c.Update(ctx, mr))
+			require.NoError(t, c.Update(ctx, mr))
 
-		t.Log("waiting the reconcile/ reconfiguration to finish")
-		require.EventuallyWithT(t, func(t *assert.CollectT) {
-			var cm corev1.ConfigMap
-			require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testns, Name: "test"}, &cm))
-			assert.Equal(t, "true", cm.Data["processed"])
-		}, 5*time.Second, 100*time.Millisecond)
+			t.Log("waiting the reconcile/ reconfiguration to finish")
+			require.EventuallyWithT(t, func(t *assert.CollectT) {
+				var cm corev1.ConfigMap
+				require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testns, Name: "test"}, &cm))
+				assert.Equal(t, "true", cm.Data["processed"])
+			}, 5*time.Second, 100*time.Millisecond)
 
-		t.Log("resetting the data")
-		{
-			var cm corev1.ConfigMap
-			require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testns, Name: "test"}, &cm))
-			cm.Data["trigger"] = "false"
-			require.NoError(t, c.Update(ctx, &cm))
-		}
-
-		t.Log("waiting for the update to be reflected in the client cache, note that the client cache does not guarantee any read after write consistency")
-		require.EventuallyWithT(t, func(t *assert.CollectT) {
-			var cm corev1.ConfigMap
-			require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testns, Name: "test"}, &cm))
-			assert.NotEqual(t, "true", cm.Data["trigger"])
-		}, 5*time.Second, 100*time.Millisecond)
-		require.Never(t, func() bool {
-			var cm corev1.ConfigMap
-			require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testns, Name: "test"}, &cm))
-			if cm.Data["trigger"] == "true" {
-				t.Logf("Expected no trigger updates, but trigger marker found")
-				return true
+			t.Log("resetting the data")
+			{
+				var cm corev1.ConfigMap
+				require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testns, Name: "test"}, &cm))
+				cm.Data["trigger"] = "false"
+				require.NoError(t, c.Update(ctx, &cm))
 			}
-			return false
-		}, 2*time.Second, 10*time.Millisecond, "Trigger should be shut down and thus stop updating the resource")
-	})
+
+			t.Log("waiting for the update to be reflected in the client cache, note that the client cache does not guarantee any read after write consistency")
+			require.EventuallyWithT(t, func(t *assert.CollectT) {
+				var cm corev1.ConfigMap
+				require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testns, Name: "test"}, &cm))
+				assert.NotEqual(t, "true", cm.Data["trigger"])
+			}, 5*time.Second, 100*time.Millisecond)
+			require.Never(t, func() bool {
+				var cm corev1.ConfigMap
+				require.NoError(t, c.Get(ctx, types.NamespacedName{Namespace: testns, Name: "test"}, &cm))
+				if cm.Data["trigger"] == "true" {
+					t.Logf("Expected no trigger updates, but trigger marker found")
+					return true
+				}
+				return false
+			}, 2*time.Second, 10*time.Millisecond, "Trigger should be shut down and thus stop updating the resource")
+		})
+	}
 
 	t.Run("object deletion", func(t *testing.T) {
 		t.Parallel()

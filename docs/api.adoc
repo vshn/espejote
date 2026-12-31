@@ -401,7 +401,8 @@ More information can be found by inspecting the ManagedResource's events with ei
 | Field | Description | Default | Validation
 | *`name`* __string__ | Name is the name of the trigger. The trigger can be referenced in the template by this name. + |  | MinLength: 1 +
 
-| *`interval`* __link:https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.30/#duration-v1-meta[$$Duration$$]__ | Interval defines the interval at which the ManagedResource should be reconciled. + |  | Format: duration +
+| *`interval`* __link:https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.30/#duration-v1-meta[$$Duration$$]__ | Interval defines the interval at which the ManagedResource should be reconciled. +
+The interval is lower bound to one second in the controller. + |  | Format: duration +
 
 | *`watchResource`* __xref:{anchor_prefix}-github-com-vshn-espejote-api-v1alpha1-triggerwatchresource[$$TriggerWatchResource$$]__ | WatchResource defines one or multiple resources that trigger the reconciliation of the ManagedResource. +
 Resource information is injected when rendering the template and can be retrieved using `(import "espejote.libsonnet").triggerData()`. +
